@@ -954,6 +954,30 @@ describe('ModelSelect search', () => {
     expect(screen.getByRole('status').closest('[role="menu"]')).toBeNull()
   })
 
+  it('collapses a provider heading and drops its rows from the keyboard walk', () => {
+    const directory = createSnapshotStore(state({
+      current: { provider: 'deepseek-official', model: 'beta' },
+      groups: [
+        { id: 'deepseek-official', name: 'DeepSeek', models: [{ id: 'alpha', name: 'Alpha' }, { id: 'beta', name: 'Beta' }] },
+        { id: 'other', name: 'Other', models: [{ id: 'delta', name: 'Delta' }] },
+      ],
+    }))
+    render(<ModelSelect {...responsiveHooks()} renderSlot={renderLabel} locked={false} available directory={directory} load={vi.fn()}
+      resolveText={resolveText} select={vi.fn()} t={t} />)
+    fireEvent.click(screen.getByRole('button', { name: /选择模型/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /模型/ }))
+    const heading = screen.getByRole('menuitem', { name: 'Other' })
+    expect(heading.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getAllByRole('menuitemradio')).toHaveLength(3)
+    fireEvent.click(heading)
+    expect(heading.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryAllByRole('menuitemradio')).toHaveLength(2)
+    expect(document.activeElement).toBe(screen.getByRole('searchbox'))
+    fireEvent.click(heading)
+    expect(heading.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.queryAllByRole('menuitemradio')).toHaveLength(3)
+  })
+
   it.each(['Enter', 'Tab'])('returns focus silently after %s accepts the current model, without suppressing later focus', async (key) => {
     const select = vi.fn()
     render(<>

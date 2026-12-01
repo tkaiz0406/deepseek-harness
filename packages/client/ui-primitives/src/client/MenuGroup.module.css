@@ -35,3 +35,43 @@
 :global(html:not([data-platform='darwin'])) .heading {
   border-radius: var(--dsw-radius-md);
 }
+
+.headingButton {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.headingButton:hover {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.headingLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.headingChevron {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg) translate(-1px, -1px);
+  transition: transform 0.12s ease;
+}
+
+.headingButton[aria-expanded='false'] .headingChevron {
+  transform: rotate(45deg) translate(-1px, 0);
+}

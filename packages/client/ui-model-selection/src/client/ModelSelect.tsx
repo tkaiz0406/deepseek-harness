@@ -1,12 +1,12 @@
-/**
+﻿/**
  * ModelSelect: the composer's named model seat (`conversation.input.model`).
  * Two-level selection per figma 496:26454's MenuDropdown: the root menu is
  * the Model / Effort row pair (label + current value + a right chevron),
- * each drilling into its own list — the provider-grouped model list over
+ * each drilling into its own list 鈥?the provider-grouped model list over
  * the shared directory, and the effort levels. The trigger (313:14108's
  * ToggleButton) shows both: model name + effort in the caption tone.
  * Model catalogs above four entries show search, which retains focus while
- * ↑/↓ cycle the highlighted result; Enter and Tab accept it. Smaller model
+ * 鈫?鈫?cycle the highlighted result; Enter and Tab accept it. Smaller model
  * catalogs, root panes, and effort panes move focus between rows. Escape and Shift+Tab leave a drilled pane first and otherwise close
  * back to the trigger. A drilled pane focuses the current effort or model
  * search field. Provider headings paint their background only while pinned
@@ -29,7 +29,7 @@
  */
 import { MenuGroup, MenuSurface, observeStickyMenuGroups } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
-  useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
+  useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
   type CSSProperties, type KeyboardEvent, type FocusEvent,
 } from 'react'
 import clsx from 'clsx'
@@ -134,9 +134,17 @@ export function ModelSelect(
   const filteredGroups = useMemo(() => groupIndexes.map(({ group, index }) => ({
     ...group, models: index.search(showSearch ? query : ''),
   })).filter(group => group.models.length > 0), [groupIndexes, query, showSearch])
-  const visibleModels = useMemo(() => filteredGroups.flatMap(group => group.models.map(model => ({
-    provider: group.id, model: model.id,
-  }))), [filteredGroups])
+  // Provider headings are disclosures: every group starts open, a closed group drops out of
+  // the keyboard walk, and a search reopens closed groups so a match is never hidden.
+  const [closedGroups, setClosedGroups] = useState<ReadonlySet<string>>(() => new Set())
+  const isGroupOpen = useCallback((groupId: string): boolean =>
+    query.trim() !== '' || !closedGroups.has(groupId),
+  [query, closedGroups])
+  const visibleModels = useMemo(() => filteredGroups
+    .filter(group => isGroupOpen(group.id))
+    .flatMap(group => group.models.map(model => ({
+      provider: group.id, model: model.id,
+    }))), [filteredGroups, isGroupOpen])
   const currentVisibleIndex = visibleModels.findIndex(model =>
     model.provider === state.current?.provider && model.model === state.current.model)
   const activeModelIndex = Math.min(highlightedIndex ?? Math.max(0, currentVisibleIndex), visibleModels.length - 1)
@@ -253,6 +261,7 @@ export function ModelSelect(
     triggerRef.current?.focus()
     setQuery('')
     setHighlightedIndex(null)
+    setClosedGroups(new Set())
     if (currentChoice === undefined) paneFocus.current = 'drill'
     setPane(currentChoice === undefined ? MODEL_PANE : ROOT_PANE)
     setOpen(true)
@@ -278,6 +287,7 @@ export function ModelSelect(
   const drill = (next: DrilledPane): void => {
     setQuery('')
     setHighlightedIndex(null)
+    setClosedGroups(new Set())
     paneFocus.current = 'drill'
     setPane(next)
   }
@@ -295,6 +305,17 @@ export function ModelSelect(
       triggerRef.current?.focus()
     },
     reportFailure: (message) => { setToast({ seq: ++toastSeq.current, text: message }) },
+  }
+
+  /** Toggle one provider heading, keeping the search field as the keyboard owner. */
+  const toggleGroup = (groupId: string): void => {
+    setClosedGroups((previous) => {
+      const next = new Set(previous)
+      if (next.has(groupId)) next.delete(groupId)
+      else next.add(groupId)
+      return next
+    })
+    searchRef.current?.focus()
   }
 
   const moveFocus = (offset: number): void => {
@@ -445,7 +466,7 @@ export function ModelSelect(
     ? t('trigger.loading')
     : currentChoice?.model.name
       ?? t('trigger.fallback')
-  const triggerLabel = effortLabel === undefined ? modelLabel : `${modelLabel} · ${effortLabel}`
+  const triggerLabel = effortLabel === undefined ? modelLabel : `${modelLabel} 路 ${effortLabel}`
   const triggerAria = waiting
     ? t('trigger.loading')
     : currentChoice === undefined
@@ -622,9 +643,15 @@ export function ModelSelect(
                 hidden={filteredGroups.length === 0}
               >
                 {filteredGroups.map((group) => {
+                  const expanded = isGroupOpen(group.id)
                   return (
-                    <MenuGroup key={group.id} label={group.provider.name}>
-                      {group.models.map((model) => {
+                    <MenuGroup
+                      key={group.id}
+                      label={group.provider.name}
+                      expanded={expanded}
+                      onToggle={() => { toggleGroup(group.id) }}
+                    >
+                      {expanded ? group.models.map((model) => {
                         const index = modelIndex++
                         const selected = state.current?.provider === group.id && state.current.model === model.id
                         return (
@@ -659,7 +686,7 @@ export function ModelSelect(
                             </span>
                           </button>
                         )
-                      })}
+                      }) : null}
                     </MenuGroup>
                   )
                 })}
